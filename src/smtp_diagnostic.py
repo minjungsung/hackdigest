@@ -1,6 +1,7 @@
 """Check SMTP authentication without sending messages or exposing replies."""
 
 import os
+import re
 import smtplib
 import ssl
 import sys
@@ -33,7 +34,24 @@ def main() -> int:
         print(f"SMTP_DIAGNOSTIC stage={stage} status=accepted smtp_code={code}")
         return 0
     except smtplib.SMTPResponseException as error:
-        print(f"SMTP_DIAGNOSTIC stage={stage} status=rejected smtp_code={error.smtp_code}")
+        # Classify known instructions without exposing response text or URLs.
+        reply = error.smtp_error.decode("ascii", errors="ignore").lower()
+        enhanced_match = re.search(r"\b[245]\.[0-9]{1,3}\.[0-9]{1,3}\b", reply)
+        enhanced_code = enhanced_match.group(0) if enhanced_match else "unknown"
+        if "application-specific password" in reply or "app password" in reply:
+            reason = "app-password-required"
+        elif "web browser" in reply:
+            reason = "browser-login-required"
+        elif "account has been disabled" in reply or "account is disabled" in reply:
+            reason = "account-disabled"
+        elif "username and password not accepted" in reply:
+            reason = "credentials-rejected"
+        else:
+            reason = "unclassified"
+        print(
+            f"SMTP_DIAGNOSTIC stage={stage} status=rejected smtp_code={error.smtp_code} "
+            f"enhanced_code={enhanced_code} reason={reason}"
+        )
         return 1
     except Exception as error:
         print(f"SMTP_DIAGNOSTIC stage={stage} status=failed error_type={type(error).__name__}")
