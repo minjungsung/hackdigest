@@ -35,7 +35,21 @@ def connect_gmail(from_email: str, app_password: str) -> smtplib.SMTP:
                 else:
                     server = smtplib.SMTP("smtp.gmail.com", 587, timeout=30)
                     server.starttls(context=context)
-                server.login(from_email, app_password)
+                code, _ = server.ehlo()
+                if code != 250:
+                    raise smtplib.SMTPHeloError(code, b"Gmail EHLO rejected")
+                if "PLAIN" not in server.esmtp_features.get("auth", "").split():
+                    raise smtplib.SMTPException("Gmail did not advertise AUTH PLAIN")
+                try:
+                    # login() may mask a rejection by trying another mechanism
+                    # after Gmail closes the connection. Use one advertised method.
+                    server.auth("PLAIN", lambda challenge=None: f"\0{from_email}\0{app_password}")
+                except smtplib.SMTPResponseException as error:
+                    # Preserve the numeric rejection without logging response
+                    # text, which may contain an account-verification URL.
+                    raise smtplib.SMTPAuthenticationError(
+                        error.smtp_code, b"Gmail authentication rejected",
+                    ) from None
                 return server
             except ssl.SSLCertVerificationError:
                 _close(server)
@@ -45,7 +59,15 @@ def connect_gmail(from_email: str, app_password: str) -> smtplib.SMTP:
                 if not 400 <= error.smtp_code < 500:
                     raise
                 last_error = error
-            except (smtplib.SMTPServerDisconnected, OSError) as error:
+            except smtplib.SMTPServerDisconnected as error:
+                _close(server)
+                last_error = error
+            except smtplib.SMTPException:
+                # SMTPException inherits OSError; protocol failures must not be
+                # mistaken for transient socket errors.
+                _close(server)
+                raise
+            except OSError as error:
                 _close(server)
                 last_error = error
             except Exception:

@@ -71,6 +71,10 @@ authentication errors stop immediately. Message sends are not retried because a
 lost response could otherwise produce duplicate emails. A failed run before SMTP
 authentication completes has sent no digest emails.
 
+Gmail authentication uses a single advertised AUTH PLAIN method over verified
+TLS, preserving account-security rejections instead of masking them with a
+second authentication attempt. Authentication response text is not logged.
+
 The manual **HackDigest SMTP Authentication Diagnostic** workflow checks only
 Gmail authentication, without sending email. It logs the failing stage and SMTP
 status code, never credentials or server reply text. Using one advertised AUTH
