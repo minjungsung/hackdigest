@@ -17,6 +17,15 @@ def main() -> int:
     if not sender or not password:
         print("SMTP_DIAGNOSTIC status=missing-configuration")
         return 1
+    # Report only formatting facts, never credentials or their fingerprints.
+    print(
+        "SMTP_CONFIGURATION "
+        f"sender_trimmed={str(sender == sender.strip()).lower()} "
+        f"sender_shape_valid={str(sender.count('@') == 1 and not any(c.isspace() for c in sender)).lower()} "
+        f"app_password_length={len(password)} "
+        f"app_password_ascii_letters={str(password.isascii() and password.isalpha()).lower()} "
+        f"app_password_has_whitespace={str(any(c.isspace() for c in password)).lower()}"
+    )
     server = None
     stage = "connect"
     try:
@@ -59,7 +68,9 @@ def main() -> int:
             reason = "unclassified"
         print(
             f"SMTP_DIAGNOSTIC stage={stage} status=rejected smtp_code={error.smtp_code} "
-            f"enhanced_code={enhanced_code} reason={reason}"
+            f"enhanced_code={enhanced_code} reason={reason} "
+            f"bad_credentials_hint={str('badcredentials' in reply).lower()} "
+            f"invalid_second_factor_hint={str('invalidsecondfactor' in reply).lower()}"
         )
         return 1
     except Exception as error:
