@@ -10,6 +10,10 @@ import sys
 def main() -> int:
     sender = os.environ.get("EMAIL_FROM", "")
     password = os.environ.get("EMAIL_APP_PASSWORD", "")
+    mechanism = os.environ.get("AUTH_METHOD", "PLAIN")
+    if mechanism not in {"PLAIN", "LOGIN"}:
+        print("SMTP_DIAGNOSTIC status=unsupported-mechanism")
+        return 1
     if not sender or not password:
         print("SMTP_DIAGNOSTIC status=missing-configuration")
         return 1
@@ -24,13 +28,18 @@ def main() -> int:
         if code != 250:
             print(f"SMTP_DIAGNOSTIC stage={stage} status=failed smtp_code={code}")
             return 1
-        if "PLAIN" not in server.esmtp_features.get("auth", "").split():
+        if mechanism not in server.esmtp_features.get("auth", "").split():
             print("SMTP_DIAGNOSTIC stage=auth status=unsupported-mechanism")
             return 1
         stage = "auth"
         # A single advertised method preserves the rejection that login() can
         # hide when its fallback tries another method on a closed connection.
-        code, _ = server.auth("PLAIN", lambda challenge=None: f"\0{sender}\0{password}")
+        if mechanism == "PLAIN":
+            code, _ = server.auth("PLAIN", lambda challenge=None: f"\0{sender}\0{password}")
+        else:
+            server.user = sender
+            server.password = password
+            code, _ = server.auth("LOGIN", server.auth_login, initial_response_ok=False)
         print(f"SMTP_DIAGNOSTIC stage={stage} status=accepted smtp_code={code}")
         return 0
     except smtplib.SMTPResponseException as error:

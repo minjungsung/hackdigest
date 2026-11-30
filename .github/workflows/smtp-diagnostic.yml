@@ -2,6 +2,14 @@ name: HackDigest SMTP Authentication Diagnostic
 
 on:
   workflow_dispatch:
+    inputs:
+      auth_method:
+        description: Single advertised SMTP authentication method to inspect
+        type: choice
+        default: PLAIN
+        options:
+          - PLAIN
+          - LOGIN
 
 permissions:
   contents: read
@@ -22,5 +30,6 @@ jobs:
       - name: Check authentication only (no email)
         run: python -m src.smtp_diagnostic
         env:
+          AUTH_METHOD: ${{ inputs.auth_method }}
           EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
           EMAIL_APP_PASSWORD: ${{ secrets.EMAIL_APP_PASSWORD }}
