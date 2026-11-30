@@ -71,6 +71,12 @@ authentication errors stop immediately. Message sends are not retried because a
 lost response could otherwise produce duplicate emails. A failed run before SMTP
 authentication completes has sent no digest emails.
 
+The manual **HackDigest SMTP Authentication Diagnostic** workflow checks only
+Gmail authentication, without sending email. It logs the failing stage and SMTP
+status code, never credentials or server reply text. Using one advertised AUTH
+method prevents an authentication rejection from being hidden by a subsequent
+connection-closed exception.
+
 ## Subscribe
 
 The Tech digest monitors 24 company/model families: OpenAI, Anthropic, Google
