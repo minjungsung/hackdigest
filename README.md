@@ -64,6 +64,13 @@ cronjob.io (daily trigger at KST 10:15)
 4. **Cache** — Stores articles + summaries as daily JSON (avoids redundant API calls)
 5. **Deliver** — Sends personalized HTML emails per subscriber per topic
 
+Before sending any email, the daily digest establishes an authenticated Gmail
+SMTP session over verified TLS. Transient connection failures are retried for up
+to three rounds (SSL, then STARTTLS), with 5- and 10-second pauses. Permanent
+authentication errors stop immediately. Message sends are not retried because a
+lost response could otherwise produce duplicate emails. A failed run before SMTP
+authentication completes has sent no digest emails.
+
 ## Subscribe
 
 The Tech digest monitors 24 company/model families: OpenAI, Anthropic, Google

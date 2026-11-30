@@ -10,6 +10,7 @@ from src.fetchers import fetch_articles_by_topic, LANGUAGE_DEPENDENT_TOPICS
 from src.models import Article, Language, Subscriber, Topic
 from src.notifier import send_email_to_subscriber
 from src.subscribers import load_subscribers
+from src.smtp_client import connect_gmail
 from src.summarizer import summarize
 
 logging.basicConfig(
@@ -153,18 +154,10 @@ def main() -> None:
     for lang in {sub.language for sub in subscribers}:
         summaries_cache[lang] = load_summaries(lang)
 
-    # Open one SMTP connection for all emails
-    import smtplib
+    # Complete all connection retries before any message can be accepted.
     smtp_server = None
     try:
-        try:
-            smtp_server = smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30)
-            smtp_server.login(email_from, email_password)
-        except Exception as ssl_err:
-            logger.warning("SMTP_SSL failed: %s. Trying STARTTLS...", ssl_err)
-            smtp_server = smtplib.SMTP("smtp.gmail.com", 587, timeout=30)
-            smtp_server.starttls()
-            smtp_server.login(email_from, email_password)
+        smtp_server = connect_gmail(email_from, email_password)
 
         for sub in subscribers:
             for topic in sub.topics:
